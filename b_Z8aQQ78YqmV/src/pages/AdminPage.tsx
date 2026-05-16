@@ -67,14 +67,19 @@ export default function AdminPage() {
     }
 
     setIsSaving(true)
+    const exampleProvided = !!formData.example.trim()
     try {
       if (modalMode === 'add') {
-        await wordService.addWord({
+        const saved = await wordService.addWord({
           english: formData.english.trim(),
           korean: formData.korean.trim(),
           example: formData.example.trim() || undefined
         })
-        toast.success('단어가 추가되었습니다.')
+        toast.success(
+          !exampleProvided && saved.example
+            ? '단어가 추가되었습니다. (예문 자동 생성)'
+            : '단어가 추가되었습니다.'
+        )
       } else if (modalMode === 'edit' && editingWord) {
         await wordService.updateWord(editingWord.id, {
           english: formData.english.trim(),
@@ -87,7 +92,7 @@ export default function AdminPage() {
       loadWords()
     } catch (error) {
       console.error('Failed to save word:', error)
-      toast.error('저장에 실패했습니다.')
+      toast.error(error instanceof Error ? error.message : '저장에 실패했습니다.')
     } finally {
       setIsSaving(false)
     }

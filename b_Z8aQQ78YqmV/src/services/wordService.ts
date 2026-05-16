@@ -1,6 +1,8 @@
 // Word Service - Mock implementation
 // Replace with actual API calls when connecting to Flask backend
 
+import { generateExampleSentence } from './gaiService'
+
 export interface Word {
   id: string
   english: string
@@ -61,10 +63,16 @@ export const wordService = {
   },
 
   async addWord(word: Omit<Word, 'id'>): Promise<Word> {
+    let example = word.example?.trim()
+    if (!example) {
+      example = await generateExampleSentence(word.english.trim(), word.korean.trim())
+    }
+
     await new Promise(resolve => setTimeout(resolve, 300))
     const newWord: Word = {
       id: `word-${Date.now()}`,
-      ...word
+      ...word,
+      example,
     }
     words.push(newWord)
     return newWord
