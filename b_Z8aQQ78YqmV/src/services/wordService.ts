@@ -1,6 +1,8 @@
 // Word Service - Complete Unified Implementation
+const DEFAULT_USER_ID = 1;
 
 export interface Word {
+  userId?: number;
   id: string
   english: string
   korean: string
@@ -10,7 +12,6 @@ export interface Word {
   dateAdded?: string
 }
 
-// 1. 관리자 탭과 메인 단어장이 공동으로 사용하는 단 하나의 진짜 데이터 풀
 const mockWords: Word[] = [
   { id: '1', english: 'apple', korean: '사과', example: 'I eat an apple every day.', isFavorite: false, isMemorized: false, dateAdded: '2026-05-17' },
   { id: '2', english: 'book', korean: '책', example: 'She is reading a book.', isFavorite: true, isMemorized: false, dateAdded: '2026-05-16' },
@@ -152,9 +153,14 @@ export const wordService = {
   },
 
   // 🔽 메인 단어장 조회 기능 (관리자 데이터 'words'와 100% 미러링)
-  async fetchMainWordbookList(params: MainWordbookQueryParams): Promise<MainWordbookResponse> {
+async fetchMainWordbookList(params: MainWordbookQueryParams): Promise<MainWordbookResponse> {
     try {
       const queryParams = new URLSearchParams()
+      
+      // 🔥 URL 파라미터에 userId 추가 (기본값 1)
+      const userId = params.userId || DEFAULT_USER_ID;
+      queryParams.append('userId', userId.toString())
+
       if (params.page !== undefined) queryParams.append('page', params.page.toString())
       if (params.size !== undefined) queryParams.append('size', params.size.toString())
       if (params.dateFilter) queryParams.append('dateFilter', params.dateFilter)
@@ -215,7 +221,7 @@ export const wordService = {
 
   async fetchWordStatistics(): Promise<WordStatisticsResponse> {
     try {
-      const response = await fetch(`${API_BASE_URL}/statistics`)
+      const response = await fetch(`${API_BASE_URL}/statistics?userId=${DEFAULT_USER_ID}`);
       if (!response.ok) throw new Error()
       return await response.json()
     } catch (e) {
@@ -229,32 +235,33 @@ export const wordService = {
     }
   },
 
+
   async toggleWordStatus(wordId: number, data: ToggleWordStatusRequest): Promise<ToggleWordStatusResponse> {
     try {
-      const response = await fetch(`${API_BASE_URL}/toggle/${wordId}`, {
+      // 임시로 userId가 없을 경우 1을 기본값으로 사용 (실제 로그인 환경에서는 동적 할당 필요)
+      const userId = data.userId || DEFAULT_USER_ID;
+      const response = await fetch(`${API_BASE_URL}/toggle/${wordId}?userId=${userId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(data),
-      })
-      if (!response.ok) throw new Error()
-      return await response.json()
+      });
+      
+      if (!response.ok) {
+        throw new Error(`상태 업데이트 실패 (HTTP ${response.status})`);
+      }
+      
+      return await response.json();
     } catch (e) {
-      const index = words.findIndex(w => w.id === wordId.toString())
-      if (index !== -1) {
-        if (data.isFavorite !== undefined) words[index].isFavorite = data.isFavorite
-        if (data.isMemorized !== undefined) words[index].isMemorized = data.isMemorized
-      }
-      return {
-        wordId,
-        isFavorite: words[index]?.isFavorite ?? false,
-        isMemorized: words[index]?.isMemorized ?? false
-      }
+      // 기존에 있던 로컬 Mock 배열 억지 수정(words[index] = ...) 로직을 완전히 삭제했습니다.
+      // 서버 통신 실패 시 에러를 던져 UI가 잘못 업데이트되는 것을 방지합니다.
+      console.error("단어 상태 업데이트 중 오류 발생:", e);
+      throw e; 
     }
   }
 }
 
-export interface MainWordbookQueryParams { page?: number; size?: number; dateFilter?: string; statusFilter?: string; sort?: string; }
-export interface ToggleWordStatusRequest { isFavorite?: boolean; isMemorized?: boolean; }
+export interface MainWordbookQueryParams { userId?: number; page?: number; size?: number; dateFilter?: string; statusFilter?: string; sort?: string; }
+export interface ToggleWordStatusRequest { userId?: number; isFavorite?: boolean; isMemorized?: boolean; }
 export interface MainWordbookItem { wordId: number; word: string; meaning: string; isFavorite: boolean; isMemorized: boolean; }
 export interface MainWordbookResponse { totalElements: number; totalPages: number; currentPage: number; size: number; content: MainWordbookItem[]; }
 export interface WordDetailResponse { wordId: number; word: string; meaning: string; exampleSentence?: string; synonyms?: string; antonyms?: string; }
